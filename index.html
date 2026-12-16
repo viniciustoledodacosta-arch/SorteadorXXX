@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Sorteador</title>
+<meta name="claude:search" content="Sorteador de nomes online. Cole uma lista de nomes, um por linha, e clique em sortear para escolher um vencedor. A semente de cada sorteio vem do segundo exato do clique, do relógio em milissegundos e de números aleatórios do navegador, sem memória do sorteio anterior. Visual simples, claro e escuro.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1c1c1a;--mut:#6b6a65;--ac:#2f6fed;--acx:#fff;--bd:#dcdad3;--ok:#14803c;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--card:#20201e;--tx:#ecebe6;--mut:#9a9890;--ac:#6b9bff;--acx:#10131a;--bd:#38372f;--ok:#4cc77a}}
+:root[data-theme="dark"]{--bg:#161615;--card:#20201e;--tx:#ecebe6;--mut:#9a9890;--ac:#6b9bff;--acx:#10131a;--bd:#38372f;--ok:#4cc77a}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:620px;margin:0 auto;padding:24px 16px 40px}
+h1{margin:0 0 4px;font-size:28px}
+p.sub{margin:0 0 20px;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:16px}
+label{font-weight:600;display:flex;justify-content:space-between}
+label span{font-weight:400;color:var(--mut)}
+textarea{width:100%;height:220px;margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;resize:vertical}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 22px;background:var(--ac);color:var(--acx);cursor:pointer}
+button.sec{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+#res{text-align:center;padding:28px 16px}
+#nome{font-size:34px;font-weight:700;word-break:break-word;min-height:44px}
+#nome.ok{color:var(--ok)}
+.meta{color:var(--mut);font-size:13px;margin-top:10px;font-family:ui-monospace,Menlo,Consolas,monospace}
+ol{margin:8px 0 0;padding-left:22px;color:var(--mut)}
+details summary{cursor:pointer;font-weight:600}
+details p{color:var(--mut);font-size:14px;margin:8px 0 0}
+</style>
+</head>
+<body>
+<main>
+<h1>Sorteador</h1>
+<p class="sub">Cada sorteio nasce do instante exato do clique. Sem memória do sorteio anterior.</p>
+
+<div class="card">
+<label for="nomes">Nomes, um por linha <span id="cont">0 nomes</span></label>
+<textarea id="nomes" placeholder="Ana&#10;Bruno&#10;Carla&#10;..."></textarea>
+<div class="row">
+<button id="go">Sortear</button>
+<button class="sec" id="limpar">Limpar</button>
+<label style="font-weight:400;gap:8px;justify-content:flex-start"><input type="checkbox" id="rem"> Remover o sorteado da lista</label>
+</div>
+</div>
+
+<div class="card" id="res">
+<div id="nome">—</div>
+<div class="meta" id="meta">Aguardando sorteio</div>
+</div>
+
+<div class="card" id="histCard" hidden>
+<strong>Histórico</strong>
+<ol id="hist"></ol>
+</div>
+
+<details class="card">
+<summary>Como o sorteio funciona</summary>
+<p><b>1. Estopim.</b> No instante do clique, o programa monta um texto com: o segundo exato (0 a 59), os milissegundos, o relógio de alta precisão do navegador (performance.now), o horário completo em milissegundos e 8 números aleatórios de 32 bits do sistema (256 bits no total).</p>
+<p><b>2. Hash (xmur3).</b> Esse texto é transformado em 4 sementes de 32 bits. Para cada caractere: <code>h = (h XOR código) × 3432918353</code>, seguido de uma rotação de 13 bits. Depois, para cada semente: <code>h = (h XOR h&gt;&gt;16) × 2246822507</code>, <code>h = (h XOR h&gt;&gt;13) × 3266489909</code> e <code>h = h XOR h&gt;&gt;16</code>. Mudar 1 milissegundo muda todas as sementes.</p>
+<p><b>3. Gerador (sfc32).</b> Com as 4 sementes (a, b, c, d), cada número sai assim: <code>t = a + b</code>; <code>a = b XOR b&gt;&gt;9</code>; <code>b = c + (c&lt;&lt;3)</code>; <code>c = rotação de c em 21 bits</code>; <code>d = d + 1</code>; <code>t = t + d</code>; <code>c = c + t</code>; saída = <code>t</code>. Os 20 primeiros números são descartados (aquecimento).</p>
+<p><b>4. Mistura final.</b> Cada número do gerador sofre XOR com um novo número aleatório de 32 bits do sistema (crypto.getRandomValues). Assim, mesmo que alguém adivinhasse o segundo do clique, o resultado continuaria imprevisível.</p>
+<p><b>5. Número sem viés.</b> Para escolher um número entre 0 e N-1, o programa faz <code>limite = piso(2³² ÷ N) × N</code>. Se o número sorteado for maior ou igual ao limite, ele é descartado e outro é gerado. Só então vale <code>x mod N</code>. Isso evita que os primeiros nomes da lista ganhem uma chance minúscula a mais por causa do resto da divisão.</p>
+<p><b>6. Embaralhar e escolher (Fisher-Yates).</b> Para i de N-1 até 1: sorteia j entre 0 e i e troca as posições i e j. São N! ordens possíveis, todas com a mesma probabilidade (com 20 nomes, cerca de 2,4 × 10¹⁸). Depois, sorteia-se uma posição final, e o nome nela é o vencedor.</p>
+<p><b>Resultado.</b> Nada é guardado entre sorteios, e a posição digitada não influencia nada. Com N nomes, cada um tem exatamente 1 chance em N, em todo sorteio.</p>
+</details>
+</main>
+
+<script>
+(function(){
+  var $ = function(i){return document.getElementById(i)};
+  var ta=$("nomes"), cont=$("cont"), nome=$("nome"), meta=$("meta"), hist=$("hist"), histCard=$("histCard");
+  var n=0;
+
+  function lista(){
+    return ta.value.split("\n").map(function(s){return s.trim()}).filter(Boolean);
+  }
+  ta.addEventListener("input",function(){
+    var c=lista().length; cont.textContent=c+(c===1?" nome":" nomes");
+  });
+
+  // Mistura de 32 bits (xmur3) para transformar o "estopim" em semente
+  function xmur3(str){
+    var h=1779033703^str.length;
+    for(var i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+    return function(){
+      h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);
+      return(h^=h>>>16)>>>0;
+    };
+  }
+  // Gerador sfc32
+  function sfc32(a,b,c,d){
+    return function(){
+      a>>>=0;b>>>=0;c>>>=0;d>>>=0;
+      var t=(a+b)|0;a=b^b>>>9;b=c+(c<<3)|0;c=(c<<21|c>>>11);d=d+1|0;t=t+d|0;c=c+t|0;
+      return (t>>>0);
+    };
+  }
+
+  function novaFonte(){
+    var agora=new Date();
+    var seg=agora.getSeconds();               // 0 a 59
+    var ms=agora.getMilliseconds();
+    var pf=performance.now();
+    var cr=new Uint32Array(8);
+    crypto.getRandomValues(cr);
+    var estopim=[seg,ms,pf,agora.getTime(),Array.prototype.join.call(cr,"-")].join("|");
+    var h=xmur3(estopim);
+    var g=sfc32(h(),h(),h(),h());
+    for(var i=0;i<20;i++)g();                 // aquecimento
+    var extra=new Uint32Array(1);
+    // cada número final = gerador semeado pelo tempo XOR sistema aleatório
+    var fonte=function(){crypto.getRandomValues(extra);return (g()^extra[0])>>>0};
+    return {fonte:fonte,seg:seg,ms:ms};
+  }
+
+  // inteiro uniforme em [0,max) sem viés de módulo
+  function inteiro(fonte,max){
+    var lim=Math.floor(4294967296/max)*max, x;
+    do{x=fonte()}while(x>=lim);
+    return x%max;
+  }
+
+  function sortear(){
+    var itens=lista();
+    if(itens.length<2){nome.className="";nome.textContent="Coloque ao menos 2 nomes";meta.textContent="";return}
+    var f=novaFonte();
+    // Fisher-Yates: a posição original deixa de importar
+    for(var i=itens.length-1;i>0;i--){
+      var j=inteiro(f.fonte,i+1), t=itens[i];itens[i]=itens[j];itens[j]=t;
+    }
+    var vencedor=itens[inteiro(f.fonte,itens.length)];
+    nome.className="ok";nome.textContent=vencedor;
+    var hh=new Date().toLocaleTimeString("pt-BR");
+    meta.textContent="segundo-base: "+f.seg+" · ms: "+f.ms+" · "+itens.length+" nomes · "+hh;
+    var li=document.createElement("li");li.textContent=vencedor+" ("+hh+")";
+    hist.insertBefore(li,hist.firstChild);histCard.hidden=false;
+    if($("rem").checked){
+      var rest=lista(),k=rest.indexOf(vencedor);
+      if(k>-1)rest.splice(k,1);
+      ta.value=rest.join("\n");ta.dispatchEvent(new Event("input"));
+    }
+  }
+
+  $("go").addEventListener("click",sortear);
+  $("limpar").addEventListener("click",function(){
+    ta.value="";ta.dispatchEvent(new Event("input"));
+    nome.className="";nome.textContent="—";meta.textContent="Aguardando sorteio";
+  });
+})();
+</script>
+</body>
+</html>
